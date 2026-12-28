@@ -8,32 +8,22 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
 import android.net.Uri
-import android.os.Build
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.MediaStore
 import android.provider.Telephony
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.edit
 import java.text.Collator
 import java.text.Normalizer
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -47,15 +37,11 @@ data class InstalledApp(
     val name: String,
     val component: ComponentName,
     val user: UserHandle,
-    val glyph: Int?,
+    val glyph: Int,
     val removable: Boolean,
 ) {
     val plainName = plain(name)
 }
-
-/** An app's own icon. A flat one takes the colour of the theme. */
-@Immutable
-class OwnIcon(val image: ImageBitmap, val flat: Boolean)
 
 const val HOME_SLOTS = 8
 
@@ -65,7 +51,6 @@ class Apps(private val context: Context) {
     private val users = context.getSystemService(UserManager::class.java)
     private val saved = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private val scope: CoroutineScope = MainScope()
-    private val iconSize = (52 * context.resources.displayMetrics.density).roundToInt()
     private var loading: Job? = null
 
     var all by mutableStateOf(emptyList<InstalledApp>())
@@ -74,23 +59,34 @@ class Apps(private val context: Context) {
         private set
     var dark by mutableStateOf(saved.getBoolean("dark", true))
         private set
-    val icons = mutableStateMapOf<String, OwnIcon>()
 
     init {
         service.registerCallback(object : LauncherApps.Callback() {
-            override fun onPackageAdded(name: String, user: UserHandle) = reload(name)
-            override fun onPackageChanged(name: String, user: UserHandle) = reload(name)
-            override fun onPackageRemoved(name: String, user: UserHandle) = reload(name)
-            override fun onPackagesAvailable(names: Array<String>, user: UserHandle, replacing: Boolean) = reload(*names)
-            override fun onPackagesUnavailable(names: Array<String>, user: UserHandle, replacing: Boolean) = reload(*names)
-            override fun onPackagesSuspended(names: Array<String>, user: UserHandle) = reload(*names)
-            override fun onPackagesUnsuspended(names: Array<String>, user: UserHandle) = reload(*names)
+            override fun onPackageAdded(name: String, user: UserHandle) = reload()
+            override fun onPackageChanged(name: String, user: UserHandle) = reload()
+            override fun onPackageRemoved(name: String, user: UserHandle) = reload()
+            override fun onPackagesAvailable(names: Array<String>, user: UserHandle, replacing: Boolean) = reload()
+            override fun onPackagesUnavailable(names: Array<String>, user: UserHandle, replacing: Boolean) = reload()
+            override fun onPackagesSuspended(names: Array<String>, user: UserHandle) = reload()
+            override fun onPackagesUnsuspended(names: Array<String>, user: UserHandle) = reload()
         })
+        all = remembered()
         reload()
     }
 
-    private fun reload(vararg changed: String) {
-        icons.keys.filter { it.substringBefore('/') in changed }.forEach(icons::remove)
+    /** Last time's list, so the home screen is there at once. Reading it afresh takes seconds. */
+    private fun remembered() = saved.getString("apps", null).orEmpty().lines().mapNotNull { line ->
+        val (key, removable, name) = line.split('\t', limit = 3).takeIf { it.size == 3 } ?: return@mapNotNull null
+        val component = ComponentName.unflattenFromString(key.substringBefore('#')) ?: return@mapNotNull null
+        val user = users.getUserForSerialNumber(key.substringAfter('#').toLongOrNull() ?: 0) ?: return@mapNotNull null
+        InstalledApp(key, name, component, user, glyphFor(component.packageName), removable == "1")
+    }
+
+    private fun remember(apps: List<InstalledApp>) = saved.edit {
+        putString("apps", apps.joinToString("\n") { "${it.key}\t${if (it.removable) 1 else 0}\t${it.name}" })
+    }
+
+    private fun reload() {
         loading?.cancel()
         loading = scope.launch {
             val infos = withContext(Dispatchers.IO) {
@@ -103,55 +99,32 @@ class Apps(private val context: Context) {
                 infos.map { (key, info) ->
                     val component = info.componentName
                     InstalledApp(
-                        key, info.label.toString().trim(), component, info.user, glyphFor(component.packageName),
+                        key, info.label.toString().replace(spaces, " ").trim(), component, info.user, glyphFor(component.packageName),
                         removable = info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0,
                     )
                 }.sortedWith { a, b -> order.compare(a.name, b.name) }
             }
+            remember(all)
             if (favourites == null) saveFavourites(firstFavourites())
-            for (app in all) {
-                if (app.glyph != null || app.key in icons) continue
-                val info = infos.getValue(app.key)
-                val icon = withContext(Dispatchers.IO) { runCatching { draw(info.getIcon(0)) }.getOrNull() }
-                ensureActive()
-                if (icon != null) icons[app.key] = icon
-            }
         }
     }
 
     private fun keyOf(info: LauncherActivityInfo) =
         "${info.componentName.flattenToString()}#${users.getSerialNumberForUser(info.user)}"
 
-    /** Fills our own square, so every icon ends up the same shape. */
-    private fun draw(icon: Drawable): OwnIcon {
-        val bitmap = Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        if (icon !is AdaptiveIconDrawable) {
-            val edge = iconSize / 8
-            icon.setBounds(edge, edge, iconSize - edge, iconSize - edge)
-            icon.draw(canvas)
-            return OwnIcon(bitmap.asImageBitmap(), flat = false)
-        }
-        val flat = if (Build.VERSION.SDK_INT >= 33) icon.monochrome else null
-        // Android draws these layers half as big again as the part that shows.
-        val spill = iconSize / 4
-        for (layer in if (flat != null) listOf(flat) else listOfNotNull(icon.background, icon.foreground)) {
-            layer.setBounds(-spill, -spill, iconSize + spill, iconSize + spill)
-            layer.draw(canvas)
-        }
-        return OwnIcon(bitmap.asImageBitmap(), flat != null)
-    }
-
-    /** Phone, messages, WhatsApp, camera and the browser, whichever there are. */
+    /** Two rows of the usual ones, from whatever the phone has. */
     private fun firstFavourites(): List<String> {
         fun opens(intent: Intent) = intent.resolveActivity(context.packageManager)?.packageName
-        return listOfNotNull(
-            opens(Intent(Intent.ACTION_DIAL)),
-            Telephony.Sms.getDefaultSmsPackage(context),
-            "com.whatsapp",
+        fun pick(vararg packages: String?) = packages.toList().distinct()
+            .mapNotNull { name -> all.find { it.component.packageName == name }?.key }.take(HOME_SLOTS / 2)
+        return pick(
+            "com.whatsapp", opens(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))),
+            "com.google.android.youtube", "com.facebook.katana", "com.instagram.android", "com.google.android.apps.maps", "com.android.settings",
+        ) + pick(
+            opens(Intent(Intent.ACTION_DIAL)), Telephony.Sms.getDefaultSmsPackage(context),
+            if (all.any { it.component.packageName == "com.sec.android.gallery3d" }) "com.sec.android.gallery3d" else "com.google.android.apps.photos",
             opens(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
-            opens(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))),
-        ).distinct().mapNotNull { name -> all.find { it.component.packageName == name }?.key }.take(4)
+        )
     }
 
     private fun saveFavourites(keys: List<String>) {
@@ -188,21 +161,7 @@ class Apps(private val context: Context) {
     fun isHomeApp() = context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
 }
 
+private val spaces = Regex("\\s+")
 private val marks = Regex("\\p{Mn}+")
 
 fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase()
-
-/** Names that start with the words come first, then words inside a name, then any match. */
-fun search(apps: List<InstalledApp>, words: String): List<InstalledApp> {
-    val query = plain(words.trim())
-    if (query.isEmpty()) return apps
-    return apps.mapNotNull { app ->
-        val rank = when {
-            app.plainName.startsWith(query) -> 0
-            app.plainName.contains(" $query") -> 1
-            app.plainName.contains(query) -> 2
-            else -> return@mapNotNull null
-        }
-        rank to app
-    }.sortedBy { it.first }.map { it.second }
-}

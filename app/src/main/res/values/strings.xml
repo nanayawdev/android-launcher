@@ -1,10 +1,7 @@
 <resources>
     <string name="app_name">Launcher</string>
-    <string name="search">Search apps</string>
-    <string name="clear">Clear</string>
-    <string name="nothing_found">No app called “%1$s”</string>
-    <string name="battery">Battery %1$d%%</string>
-    <string name="charging">Charging, %1$d%%</string>
+    <string name="battery">%1$d%% BATTERY</string>
+    <string name="charging">%1$d%% BATTERY, CHARGING</string>
     <string name="add_favourite">Add to home</string>
     <string name="remove_favourite">Remove from home</string>
     <string name="home_full">Home is full. Remove an app first.</string>
@@ -12,6 +9,9 @@
     <string name="uninstall">Uninstall</string>
     <string name="use_dark">Use dark colours</string>
     <string name="use_light">Use light colours</string>
+    <string name="set_lock">Use wallpaper on lock screen</string>
+    <string name="lock_set">Lock screen changed</string>
+    <string name="lock_not_set">The lock screen can’t be changed</string>
     <string name="set_home">Set as home app</string>
     <string name="cant_open">That app can’t be opened</string>
     <string name="close">Close</string>

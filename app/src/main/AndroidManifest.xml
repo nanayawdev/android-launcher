@@ -4,6 +4,9 @@
     <!-- Lets the menu open Android's own "Uninstall?" question. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- Lets the menu put our background on the lock screen. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <!-- The apps people can open are the only ones we ask to see. -->
     <queries>
         <intent>
@@ -29,8 +32,7 @@
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:screenOrientation="nosensor"
-            android:stateNotNeeded="true"
-            android:windowSoftInputMode="adjustResize">
+            android:stateNotNeeded="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />

@@ -1,5 +1,5 @@
 <resources>
-    <color name="ground">#FF101211</color>
+    <color name="ground">#FF1D1D1D</color>
     <style name="Launcher" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
     </style>
