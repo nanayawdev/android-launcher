@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 
 /** The home screen is dark above and light below, or the other way round, so it needs two ink colours. */
 @Immutable
-class Colours(
+data class Colours(
     val dark: Boolean, val ground: Color, val raised: Color, val line: Color,
     val text: Color, val quiet: Color, val below: Color,
 )
@@ -42,12 +42,19 @@ val LightColours = Colours(
     dark = false, ground = Color(0xFFE2E2E2), raised = Color(0xFFF3F3F3), line = Color(0xFFBDBDBD),
     text = Color(0xFF0A0A0A), quiet = Color(0xFF5C5C5C), below = Color(0xFFFFFFFF),
 )
+private val DarkAllOver = DarkColours.copy(below = DarkColours.text)
+private val LightAllOver = LightColours.copy(below = LightColours.text)
+
+/** Most of our wallpapers turn the opposite colour at the bottom. The rest, and people's own pictures, are the same [allOver]. */
+fun coloursFor(dark: Boolean, allOver: Boolean) = when {
+    allOver -> if (dark) DarkAllOver else LightAllOver
+    else -> if (dark) DarkColours else LightColours
+}
+
 val LocalColours = staticCompositionLocalOf { DarkColours }
 
-val Heavy = FontFamily(Font(R.font.montserrat, FontWeight.ExtraBold))
-
-private fun narrow(weight: Int) = Font(R.font.antonio, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-val Narrow = FontFamily(narrow(200), narrow(400), narrow(600))
+/** For the battery line. Everything else is in the phone's own font. */
+val Narrow = FontFamily(Font(R.font.antonio, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))))
 
 @Composable
 fun Words(
@@ -59,9 +66,10 @@ fun Words(
     align: TextAlign = TextAlign.Start,
     lines: Int = Int.MAX_VALUE,
     font: FontFamily = FontFamily.Default,
+    spacing: TextUnit = TextUnit.Unspecified,
 ) = BasicText(
     text, modifier, maxLines = lines, overflow = TextOverflow.Ellipsis,
-    style = TextStyle(color = colour, fontSize = size, fontWeight = weight, fontFamily = font, textAlign = align),
+    style = TextStyle(color = colour, fontSize = size, fontWeight = weight, fontFamily = font, letterSpacing = spacing, textAlign = align),
 )
 
 /** Android sends a picture that could still change to the graphics chip again and again. This makes one that can't. */

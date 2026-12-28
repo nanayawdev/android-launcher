@@ -14,6 +14,7 @@ import android.os.UserManager
 import android.provider.MediaStore
 import android.provider.Telephony
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,12 +53,28 @@ class Apps(private val context: Context) {
     private val saved = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private val scope: CoroutineScope = MainScope()
     private var loading: Job? = null
+    val lock = LockScreen(context, saved, this)
 
     var all by mutableStateOf(emptyList<InstalledApp>())
         private set
     var favourites by mutableStateOf(saved.getString("favourites", null)?.lines()?.filter(String::isNotEmpty))
         private set
+    /** The usual apps for the home screen on this phone, best first. */
+    var usual by mutableStateOf(emptyList<String>())
+        private set
+    val home by derivedStateOf { places() }
     var dark by mutableStateOf(saved.getBoolean("dark", true))
+        private set
+    var ours by mutableStateOf(Ours.entries.find { it.name == saved.getString("ours", null) } ?: Ours.Fold)
+        private set
+    var clock by mutableStateOf(ClockStyle.entries.find { it.name == saved.getString("clock", null) } ?: ClockStyle.Dots)
+        private set
+    var icons by mutableStateOf(IconStyle.entries.find { it.name == saved.getString("icons", null) } ?: IconStyle.Plain)
+        private set
+    /** Whether they chose a picture of their own, and the picture once it's been read. */
+    var own by mutableStateOf(saved.getBoolean("own", false))
+        private set
+    var picture by mutableStateOf<OwnPicture?>(null)
         private set
 
     init {
@@ -71,6 +88,7 @@ class Apps(private val context: Context) {
             override fun onPackagesUnsuspended(names: Array<String>, user: UserHandle) = reload()
         })
         all = remembered()
+        if (own) scope.launch { readPicture(context)?.let { picture = it } ?: useOurs(ours) }
         reload()
     }
 
@@ -105,53 +123,100 @@ class Apps(private val context: Context) {
                 }.sortedWith { a, b -> order.compare(a.name, b.name) }
             }
             remember(all)
-            if (favourites == null) saveFavourites(firstFavourites())
+            usual = withContext(Dispatchers.Default) { usualOf(all) }
         }
     }
 
     private fun keyOf(info: LauncherActivityInfo) =
         "${info.componentName.flattenToString()}#${users.getSerialNumberForUser(info.user)}"
 
-    /** Two rows of the usual ones, from whatever the phone has. */
-    private fun firstFavourites(): List<String> {
-        fun opens(intent: Intent) = intent.resolveActivity(context.packageManager)?.packageName
-        fun pick(vararg packages: String?) = packages.toList().distinct()
-            .mapNotNull { name -> all.find { it.component.packageName == name }?.key }.take(HOME_SLOTS / 2)
-        return pick(
-            "com.whatsapp", opens(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))),
-            "com.google.android.youtube", "com.facebook.katana", "com.instagram.android", "com.google.android.apps.maps", "com.android.settings",
-        ) + pick(
-            opens(Intent(Intent.ACTION_DIAL)), Telephony.Sms.getDefaultSmsPackage(context),
-            if (all.any { it.component.packageName == "com.sec.android.gallery3d" }) "com.sec.android.gallery3d" else "com.google.android.apps.photos",
-            opens(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
+    /** Two rows of the usual ones, from whatever the phone has. A place whose app is missing goes to the next best one. */
+    private fun usualOf(all: List<InstalledApp>): List<String> {
+        val manager = context.packageManager
+        // The default comes first. With two cameras and no default, Android names its own chooser, so the phone's own app is next.
+        fun opens(intent: Intent) = listOfNotNull(intent.resolveActivity(manager)?.packageName) +
+            manager.queryIntentActivities(intent, 0).map { it.activityInfo }
+                .sortedByDescending { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }.map { it.packageName }
+
+        val taken = LinkedHashSet<String>()
+        fun find(name: String) = all.find { it.component.packageName == name && it.key !in taken }?.key
+        fun row(vararg places: List<String>) = places.mapNotNull { names -> names.firstNotNullOfOrNull(::find)?.also(taken::add) }
+
+        val bottom = row(
+            opens(Intent(Intent.ACTION_DIAL)),
+            listOfNotNull(Telephony.Sms.getDefaultSmsPackage(context)) + opens(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))),
+            listOf("com.sec.android.gallery3d", "com.google.android.apps.photos") +
+                opens(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)),
+            opens(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) + opens(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
         )
+        val top = row(
+            listOf("com.whatsapp", "com.whatsapp.w4b"), opens(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))),
+            listOf("com.google.android.youtube"), listOf("com.facebook.katana", "com.facebook.lite"),
+        )
+        val spare = listOf("com.instagram.android", "com.google.android.apps.maps", "com.android.settings", "com.android.vending")
+            .mapNotNull(::find) + all.map(InstalledApp::key)
+        val extra = spare.distinct().filter { it !in taken }.take(HOME_SLOTS - taken.size)
+        return top + extra + bottom
     }
 
-    private fun saveFavourites(keys: List<String>) {
+    /** Always all the places: one whose app is gone is lent to the next best app until it's back. */
+    private fun places(): List<InstalledApp> {
+        val byKey = all.associateBy(InstalledApp::key)
+        val wanted = favourites ?: usual
+        val spare = if (usual.isEmpty()) emptyList() else (usual + all.map(InstalledApp::key)).distinct().filter { it in byKey && it !in wanted }
+        val next = spare.iterator()
+        return List(HOME_SLOTS) { place -> byKey[wanted.getOrNull(place)] ?: if (next.hasNext()) byKey[next.next()] else null }.filterNotNull()
+    }
+
+    fun putOnHome(keys: List<String>) {
         favourites = keys
         saved.edit { putString("favourites", keys.joinToString("\n")) }
     }
 
-    fun onHome(): List<InstalledApp> {
-        val byKey = all.associateBy(InstalledApp::key)
-        return favourites.orEmpty().mapNotNull(byKey::get)
+    /** A theme brings its own wallpaper and colours. */
+    fun useTheme(theme: Theme) {
+        useClock(theme.clock)
+        useIcons(theme.icons)
+        dark = theme.dark
+        saved.edit { putBoolean("dark", dark) }
+        useOurs(theme.wallpaper)
     }
 
-    /** False when the home screen has no room left. */
-    fun toggleFavourite(app: InstalledApp): Boolean {
-        val now = favourites.orEmpty()
-        if (app.key in now) {
-            saveFavourites(now - app.key)
-            return true
-        }
-        if (onHome().size >= HOME_SLOTS) return false
-        saveFavourites(now + app.key)
+    fun isUsing(theme: Theme) = clock == theme.clock && icons == theme.icons && dark == theme.dark && !own && ours == theme.wallpaper
+
+    fun useClock(style: ClockStyle) {
+        clock = style
+        saved.edit { putString("clock", style.name) }
+    }
+
+    fun useIcons(style: IconStyle) {
+        icons = style
+        saved.edit { putString("icons", style.name) }
+    }
+
+    fun useOurs(wallpaper: Ours) {
+        ours = wallpaper
+        own = false
+        picture = null
+        saved.edit { putBoolean("own", false).putString("ours", wallpaper.name) }
+        forgetPicture(context)
+        lock.refresh()
+    }
+
+    /** False when the picture can't be used. */
+    suspend fun usePicture(from: Uri, wide: Int, tall: Int): Boolean {
+        if (!keepPicture(context, from, wide, tall)) return false
+        picture = readPicture(context) ?: return false
+        own = true
+        saved.edit { putBoolean("own", true) }
+        lock.refresh()
         return true
     }
 
     fun switchColours() {
         dark = !dark
         saved.edit { putBoolean("dark", dark) }
+        lock.refresh()
     }
 
     fun open(app: InstalledApp) = runCatching { service.startMainActivity(app.component, app.user, null, null) }.isSuccess

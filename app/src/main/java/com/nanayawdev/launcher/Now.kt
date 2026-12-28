@@ -24,11 +24,13 @@ data class Now(
     val time: String,
     val digits: String,
     val afternoon: Boolean,
-    val day: Int,
     val weekday: String,
-    val shortWeekday: String,
-    val shortMonth: String,
     val fullDate: String,
+    val greeting: Int,
+    val shortDate: String,
+    val month: String,
+    /** Yesterday, today and the three days after. */
+    val days: List<String>,
 )
 
 @Immutable
@@ -39,12 +41,18 @@ private fun readNow(context: Context): Now {
     val date = Date()
     val calendar = Calendar.getInstance()
     fun write(pattern: String, date: Date) = SimpleDateFormat(pattern, locale).format(date)
-    fun short(pattern: String) = write(pattern, date).filter(Char::isLetter).take(3).uppercase(locale)
     val hour = calendar[Calendar.HOUR].let { if (it == 0) 12 else it }
     return Now(
         DateFormat.getTimeFormat(context).format(date), "%02d%02d".format(Locale.ROOT, hour, calendar[Calendar.MINUTE]),
-        calendar[Calendar.AM_PM] == Calendar.PM, calendar[Calendar.DAY_OF_MONTH], write("EEEE", date),
-        short("EEE"), short("MMM"), DateFormat.getLongDateFormat(context).format(date),
+        calendar[Calendar.AM_PM] == Calendar.PM, write("EEEE", date),
+        DateFormat.getLongDateFormat(context).format(date),
+        when (calendar[Calendar.HOUR_OF_DAY]) {
+            in 4..11 -> R.string.morning
+            in 12..16 -> R.string.afternoon
+            else -> R.string.evening
+        },
+        "${write("EEE", date).trimEnd('.')}. ${calendar[Calendar.DAY_OF_MONTH]}", write("LLLL", date),
+        (-1..3).map { away -> write("dd", Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, away) }.time) },
     )
 }
 

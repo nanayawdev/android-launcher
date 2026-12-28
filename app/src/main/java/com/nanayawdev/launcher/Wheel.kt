@@ -166,7 +166,7 @@ fun Wheel(
             val gap = 16.dp.toPx() / radius * DEGREES
             val corner = Offset(hub.x - radius, hub.y - radius)
             for (start in listOf(180 + gap, 180 - gap - 70)) {
-                drawArc(colours.line, start, 70f, false, corner, Size(radius * 2, radius * 2), style = Stroke(HAIR.toPx()))
+                drawArc(colours.text.copy(alpha = .3f), start, 70f, false, corner, Size(radius * 2, radius * 2), style = Stroke(HAIR.toPx()))
             }
         }
 
@@ -190,7 +190,7 @@ fun Wheel(
                         val away = abs(i - list.middle(step))
                         val near = (1 - away).coerceIn(0f, 1f)
                         val far = (away * step / (half - step * .7f)).coerceIn(0f, 1f)
-                        alpha = (1 - far * far * far) * (.55f + .45f * near)
+                        alpha = (1 - far * far * far) * (.78f + .22f * near)
                         scaleX = .86f + .14f * near
                         scaleY = scaleX
                         transformOrigin = TransformOrigin(1f, .5f)
@@ -239,7 +239,7 @@ fun Wheel(
 @Composable
 private fun RimLetter(letter: Char, on: Boolean, out: () -> Float, place: GraphicsLayerScope.(Float) -> Unit) {
     val density = LocalDensity.current
-    val colour = if (on) LocalColours.current.text else LocalColours.current.quiet
+    val colour = if (on) LocalColours.current.text else LocalColours.current.text.copy(alpha = .75f)
     for (big in listOf(false, true)) {
         val picture = remember(big, on || big, density) { letterPicture(letter, on || big, if (big) BIGGEST else 1f, density) }
         Spacer(

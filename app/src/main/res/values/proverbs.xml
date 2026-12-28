@@ -1,0 +1,41 @@
+<!-- The proverb, then whose it is. Ones told in many places are just "African". Name a people only when it's well known to be theirs. -->
+<resources>
+    <string-array name="proverbs">
+        <item>It is not wrong to go back for what you forgot.|Akan</item>
+        <item>One head does not hold council.|Akan</item>
+        <item>No one shows a child the sky.|Akan</item>
+        <item>A crab does not give birth to a bird.|Akan</item>
+        <item>If you climb a good tree, you get a push.|Akan</item>
+        <item>The ruin of a nation begins in the homes of its people.|Akan</item>
+        <item>Knowledge is like a baobab tree. No one can embrace it alone.|Ewe</item>
+        <item>Little by little fills the pot.|Swahili</item>
+        <item>Hurry, hurry has no blessing.|Swahili</item>
+        <item>Unity is strength, division is weakness.|Swahili</item>
+        <item>After hardship comes relief.|Swahili</item>
+        <item>When elephants fight, it is the grass that suffers.|Swahili</item>
+        <item>To lose your way is to learn the way.|Swahili</item>
+        <item>Spilled water cannot be gathered up.|Swahili</item>
+        <item>A good thing sells itself.|Swahili</item>
+        <item>A person is a person through other people.|Zulu</item>
+        <item>One hand washes the other.|Zulu</item>
+        <item>Ask the way from those who have gone ahead.|Zulu</item>
+        <item>However far a stream flows, it never forgets its source.|Yoruba</item>
+        <item>A child’s hand can’t reach the high shelf, and an elder’s can’t enter the gourd.|Yoruba</item>
+        <item>Let the kite perch and let the eagle perch too.|Igbo</item>
+        <item>Whoever brings kola brings life.|Igbo</item>
+        <item>A toad does not run in the daytime for nothing.|Igbo</item>
+        <item>What an elder sees sitting down, a child cannot see standing up.|Igbo</item>
+        <item>Patience is the medicine of the world.|Hausa</item>
+        <item>When spiders’ webs unite, they can tie up a lion.|Ethiopian</item>
+        <item>Little by little, the egg will walk.|Ethiopian</item>
+        <item>If you want to go fast, go alone. If you want to go far, go together.|African</item>
+        <item>It takes a village to raise a child.|African</item>
+        <item>Until the lion learns to write, every story will glorify the hunter.|African</item>
+        <item>However long the night, the dawn will break.|African</item>
+        <item>If there is no enemy within, the enemy outside can do no harm.|African</item>
+        <item>Do not look where you fell, but where you slipped.|African</item>
+        <item>Rain does not fall on one roof alone.|African</item>
+        <item>The one who never travels thinks their mother is the only cook.|African</item>
+        <item>Not everyone who chased the zebra caught it, but the one who caught it chased it.|African</item>
+    </string-array>
+</resources>

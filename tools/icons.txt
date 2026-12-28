@@ -60,10 +60,11 @@ telegram Telegram
 tiktok Tiktok
 tv Tv01
 uber Uber
-unpin PinOff
 video Video01
 wallet Wallet01
 washing WashingMachine
 whatsapp Whatsapp
 x NewTwitter
 youtube Youtube
+back ArrowLeft01
+tick Tick02
