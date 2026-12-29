@@ -111,7 +111,7 @@ private fun LazyListState.middle(step: Float) = firstVisibleItemIndex + firstVis
 /** The apps on a big wheel that turns behind the right edge, with the alphabet along its rim. */
 @Composable
 fun Wheel(
-    apps: List<InstalledApp>, list: LazyListState,
+    apps: List<InstalledApp>, paints: List<Color>?, list: LazyListState,
     onOpen: (InstalledApp) -> Unit, onMenu: (InstalledApp) -> Unit, modifier: Modifier = Modifier,
 ) = BoxWithConstraints(modifier) {
     val colours = LocalColours.current
@@ -186,7 +186,7 @@ fun Wheel(
                     },
                     Alignment.CenterEnd,
                 ) {
-                    Spoke(app, onOpen, onMenu, Modifier.graphicsLayer {
+                    Spoke(app, paints?.getOrNull(i), onOpen, onMenu, Modifier.graphicsLayer {
                         val away = abs(i - list.middle(step))
                         val near = (1 - away).coerceIn(0f, 1f)
                         val far = (away * step / (half - step * .7f)).coerceIn(0f, 1f)
@@ -258,10 +258,10 @@ private fun RimLetter(letter: Char, on: Boolean, out: () -> Float, place: Graphi
     }
 }
 
-/** One app on the wheel: its name, then its icon on a pill. */
+/** One app on the wheel: its name, then its icon on a pill, which is in [paint] if there is one. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Spoke(app: InstalledApp, onOpen: (InstalledApp) -> Unit, onMenu: (InstalledApp) -> Unit, modifier: Modifier) {
+private fun Spoke(app: InstalledApp, paint: Color?, onOpen: (InstalledApp) -> Unit, onMenu: (InstalledApp) -> Unit, modifier: Modifier) {
     val haptics = LocalHapticFeedback.current
     Row(
         Modifier.padding(start = 32.dp, end = LINE + GAP).then(modifier).clip(RoundedCornerShape(PILL_TALL / 2)).combinedClickable(onLongClick = {
@@ -274,10 +274,8 @@ private fun Spoke(app: InstalledApp, onOpen: (InstalledApp) -> Unit, onMenu: (In
             app.name, Modifier.weight(1f, fill = false).padding(start = 18.dp, end = 16.dp), size = 17.sp,
             weight = FontWeight.Medium, align = TextAlign.End, lines = 1,
         )
-        // See-through, so it stays lighter than whatever part of the background is behind it.
-        val pill = Color.White.copy(alpha = if (LocalColours.current.dark) .08f else .6f)
-        Box(Modifier.size(PILL_WIDE, PILL_TALL).background(pill, RoundedCornerShape(PILL_TALL / 2)), Alignment.Center) {
-            Glyph(app.glyph, size = 27.dp)
+        Box(Modifier.size(PILL_WIDE, PILL_TALL).background(behind(paint), RoundedCornerShape(PILL_TALL / 2)), Alignment.Center) {
+            Glyph(app.glyph, size = 27.dp, colour = on(paint))
         }
     }
 }

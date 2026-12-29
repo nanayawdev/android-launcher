@@ -5,7 +5,7 @@ A light, simple home screen for low-cost Android phones. Android 10 and newer.
 It's an early version and still being tested.
 
 - Time, battery and the eight apps you choose on the home screen
-- Swipe up for all apps, on a wheel with the alphabet along its rim
+- Swipe up for all apps, on a wheel with the alphabet along its rim or in a grid, with plain or coloured icons
 - Long-press an app for its menu, or empty space for dark and light colours
   and settings
 - Six clock styles, three icon styles and eight wallpapers to mix, or your own

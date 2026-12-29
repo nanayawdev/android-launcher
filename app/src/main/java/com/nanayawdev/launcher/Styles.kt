@@ -117,7 +117,18 @@ private fun CapitalBattery(power: Power, unit: Dp, showing: () -> Boolean, modif
 typealias AppButton = @Composable (InstalledApp, Modifier, @Composable BoxScope.() -> Unit) -> Unit
 
 private val Paints = listOf(0xFFF2A65A, 0xFFE58FB0, 0xFFF6C75B, 0xFF7CC4E8, 0xFF66C2A0, 0xFFB7A6E6, 0xFFF08C7A, 0xFFA9CF74).map(::Color)
-private val Ink = Color(0xFF1A1A1A)
+val Ink = Color(0xFF1A1A1A)
+
+/** A colour for each of [all] the apps: the ones at [home] keep theirs from there, and no two next to each other match, in a row or in the grid. */
+fun paintsFor(all: List<InstalledApp>, home: List<InstalledApp>): List<Color> {
+    val fixed = home.withIndex().associate { (place, app) -> app.key to Paints[place % Paints.size] }
+    val paints = ArrayList<Color>(all.size)
+    all.forEachIndexed { i, app ->
+        val beside = listOf(paints.getOrNull(i - 1), paints.getOrNull(i - COLUMNS)) + listOf(i + 1, i + COLUMNS).map { fixed[all.getOrNull(it)?.key] }
+        paints += fixed[app.key] ?: Paints.indices.map { Paints[(i + it) % Paints.size] }.first { it !in beside }
+    }
+    return paints
+}
 
 /** [tight] is for when a drawing leaves less room. */
 @Composable

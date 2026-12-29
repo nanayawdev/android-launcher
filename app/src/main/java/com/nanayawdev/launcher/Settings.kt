@@ -135,6 +135,17 @@ fun Settings(apps: Apps, first: Boolean, onPicture: () -> Unit, say: (Int) -> Un
                 }
             }
             item {
+                Column(Modifier.padding(top = 16.dp)) {
+                    Title(stringResource(R.string.layout), Modifier.padding(horizontal = EDGE))
+                    Row(Modifier.padding(start = EDGE, top = 14.dp, end = EDGE), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        for (layout in Layout.entries) Sample(layout.title, apps.layout == layout, Modifier.weight(1f), { apps.useLayout(layout) }) {
+                            LayoutSample(layout, apps.all, apps.paints)
+                        }
+                    }
+                    Switch(R.string.coloured, null, apps.coloured, apps::useColoured)
+                }
+            }
+            item {
                 Column(Modifier.padding(vertical = 16.dp)) {
                     Title(stringResource(R.string.wallpaper), Modifier.padding(horizontal = EDGE))
                     LazyRow(Modifier.padding(top = 14.dp), contentPadding = PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -157,17 +168,8 @@ fun Settings(apps: Apps, first: Boolean, onPicture: () -> Unit, say: (Int) -> Un
                 val on = apps.lock.proverbs
                 Column(Modifier.padding(top = 8.dp)) {
                     Title(stringResource(R.string.lock_screen), Modifier.padding(horizontal = EDGE))
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) {
-                            scope.launch { if (!apps.lock.useProverbs(it)) say(R.string.lock_not_set) }
-                        }.padding(horizontal = EDGE, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 18.dp)) {
-                            Words(stringResource(R.string.proverbs))
-                            Words(stringResource(R.string.proverbs_how), Modifier.padding(top = 4.dp), size = 14.sp, colour = colours.quiet)
-                        }
-                        Tick(on)
+                    Switch(R.string.proverbs, R.string.proverbs_how, on) {
+                        scope.launch { if (!apps.lock.useProverbs(it)) say(R.string.lock_not_set) }
                     }
                 }
             }
@@ -310,7 +312,20 @@ private fun Tick(on: Boolean) {
     }
 }
 
-/** One part of the home screen, drawn small on a card. */
+/** Something to turn on or off, with a line on [how] it works if it needs one. */
+@Composable
+private fun Switch(name: Int, how: Int?, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = onChange).padding(horizontal = EDGE, vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(end = 18.dp)) {
+        Words(stringResource(name))
+        if (how != null) Words(stringResource(how), Modifier.padding(top = 4.dp), size = 14.sp, colour = LocalColours.current.quiet)
+    }
+    Tick(on)
+}
+
+/** One part of the launcher, drawn small on a card. */
 @Composable
 private fun Sample(name: Int, on: Boolean, modifier: Modifier, onClick: () -> Unit, part: @Composable () -> Unit) {
     val colours = LocalColours.current

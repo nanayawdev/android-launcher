@@ -71,6 +71,12 @@ class Apps(private val context: Context) {
         private set
     var icons by mutableStateOf(IconStyle.entries.find { it.name == saved.getString("icons", null) } ?: IconStyle.Plain)
         private set
+    /** How all the apps are laid out, and whether their icons are coloured there. */
+    var layout by mutableStateOf(Layout.entries.find { it.name == saved.getString("layout", null) } ?: Layout.Scrubber)
+        private set
+    var coloured by mutableStateOf(saved.getBoolean("coloured", icons == IconStyle.Spots))
+        private set
+    val paints by derivedStateOf { if (coloured) paintsFor(all, home) else null }
     /** Whether they chose a picture of their own, and the picture once it's been read. */
     var own by mutableStateOf(saved.getBoolean("own", false))
         private set
@@ -189,9 +195,21 @@ class Apps(private val context: Context) {
         saved.edit { putString("clock", style.name) }
     }
 
+    /** All the apps follow the home screen, until that's changed on its own. */
     fun useIcons(style: IconStyle) {
         icons = style
         saved.edit { putString("icons", style.name) }
+        useColoured(style == IconStyle.Spots)
+    }
+
+    fun useLayout(style: Layout) {
+        layout = style
+        saved.edit { putString("layout", style.name) }
+    }
+
+    fun useColoured(on: Boolean) {
+        coloured = on
+        saved.edit { putBoolean("coloured", on) }
     }
 
     fun useOurs(wallpaper: Ours) {

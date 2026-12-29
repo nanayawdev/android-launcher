@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -162,6 +163,7 @@ class HomeActivity : ComponentActivity() {
         var height by remember { mutableIntStateOf(1) }
         var menu by remember { mutableStateOf<Menu?>(null) }
         val list = rememberLazyListState()
+        val grid = rememberLazyGridState()
         val scope = rememberCoroutineScope()
 
         fun settle(target: Float, speed: Float = 0f) {
@@ -171,7 +173,11 @@ class HomeActivity : ComponentActivity() {
                 animate(place, target, speed, spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = .001f)) { now, _ ->
                     place = now.coerceIn(0f, 1f)
                 }
-                if (target == 0f) list.scrollToItem(0)
+                // Only the one on screen: the other would wait to be shown first.
+                if (target == 0f) when (apps.layout) {
+                    Layout.Scrubber -> list.scrollToItem(0)
+                    Layout.Grid -> grid.scrollToItem(0)
+                }
             }
         }
         // Pixels a second, up is negative. A quick flick wins; otherwise an eighth of the screen is enough,
@@ -256,14 +262,15 @@ class HomeActivity : ComponentActivity() {
                     .systemBarsPadding(),
             ) { Home(apps.home, apps.clock, apps.icons, apps.ours.art && !apps.own, { place == 0f }, openApp, openMenu) }
 
-            Wheel(
-                apps.all, list, openApp, openMenu,
-                Modifier
-                    .graphicsLayer { translationY = (1 - place) * height }
-                    .paint(background, contentScale = ContentScale.FillBounds, colorFilter = faint)
-                    .systemBarsPadding()
-                    .nestedScroll(pullDown),
-            )
+            val sheet = Modifier
+                .graphicsLayer { translationY = (1 - place) * height }
+                .paint(background, contentScale = ContentScale.FillBounds, colorFilter = faint)
+                .systemBarsPadding()
+                .nestedScroll(pullDown)
+            when (apps.layout) {
+                Layout.Scrubber -> Wheel(apps.all, apps.paints, list, openApp, openMenu, sheet)
+                Layout.Grid -> Grid(apps.all, apps.paints, grid, openApp, openMenu, sheet.fillMaxSize())
+            }
 
             menu?.let { Sheet(it) { menu = null } }
         }

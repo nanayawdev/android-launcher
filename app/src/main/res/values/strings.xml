@@ -18,6 +18,10 @@
     <string name="icons_plain">Plain</string>
     <string name="icons_names">Names</string>
     <string name="icons_spots">Coloured</string>
+    <string name="layout">All apps</string>
+    <string name="layout_scrubber">Scrubber</string>
+    <string name="layout_grid">Grid</string>
+    <string name="coloured">Coloured icons</string>
     <string name="morning">Morning!</string>
     <string name="afternoon">Afternoon!</string>
     <string name="evening">Evening!</string>
